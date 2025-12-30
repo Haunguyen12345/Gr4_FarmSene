@@ -1,0 +1,18 @@
+{
+  "opt_metric": "f1",
+  "val_days": 365,
+  "thresholds": {
+    "all": {
+      "best_threshold": 0.55,
+      "best_score": 0.9899
+    },
+    "wet": {
+      "best_threshold": 0.55,
+      "best_score": 0.992
+    },
+    "dry": {
+      "best_threshold": 0.35,
+      "best_score": 0.96
+    }
+  }
+}

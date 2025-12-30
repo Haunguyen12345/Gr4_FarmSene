@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ứng dụng Dự báo Nông nghiệp Miền Tây</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Thiết lập font chữ Inter làm mặc định */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+        /* Custom scrollbar for better look */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .card {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+            transition: transform 0.3s ease-in-out;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+        }
+        /* Style cho thanh biểu đồ dự báo 3 ngày */
+        .bar-container {
+            height: 120px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-around;
+        }
+        .bar {
+            width: 30px;
+            margin: 0 5px;
+            background-color: #34d399; /* Green for healthy growth */
+            border-radius: 4px 4px 0 0;
+            transition: height 0.5s ease-out;
+            cursor: pointer;
+            position: relative;
+        }
+        .bar-label {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #333;
+        }
+        .hour-card {
+            transition: all 0.2s ease-in-out;
+        }
+        .hour-card:hover {
+            transform: scale(1.05);
+            background-color: #f0fdf4;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <div class="max-w-4xl mx-auto">
+        <header class="mb-8 p-4 bg-white rounded-xl shadow-lg border-b-4 border-emerald-500">
+            <h1 class="text-3xl font-extrabold text-gray-800">FARM SENSE 🌾</h1>
+            <p class="text-gray-500 mt-1">Công cụ Dự báo và Đề xuất Cây trồng khu vực Đồng bằng Sông Cửu Long</p>
+        </header>
+
+        <!-- KHU VỰC NHẬP LIỆU VÀ DỰ BÁO NGẮN HẠN/NGÀY -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+            
+            <!-- Cột 1: Form Điều khiển -->
+            <div class="lg:col-span-1 p-6 bg-white rounded-xl card transition-shadow hover:shadow-xl">
+                <h2 class="text-xl font-bold text-gray-700 mb-4 border-b pb-2">Chọn Ngày & Vị trí Dự báo</h2>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label for="location" class="block text-sm font-medium text-gray-600 mb-1">Vị trí</label>
+                        <select id="location" class="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500">
+                            <option value="Can Tho">Cần Thơ</option>
+                            <option value="Ca Mau">Cà Mau</option>
+                        </select>
+                    </div>
+
+                    <!-- TRƯỜNG NHẬP NGÀY DỰ BÁO -->
+                    <div>
+                        <label for="predict-date" class="block text-sm font-medium text-gray-600 mb-1">Ngày cần Dự báo (YYYY-MM-DD)</label>
+                        <input type="date" id="predict-date" value="" class="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500">
+                    </div>
+                    
+                    <!-- TRƯỜNG NHẬP NGƯỠNG XÁC SUẤT -->
+                    <div>
+                        <label for="threshold" class="block text-sm font-medium text-gray-600 mb-1">Ngưỡng xác suất mưa (0.00–1.00)</label>
+                        <input type="number" step="0.01" id="threshold" value="0.50" class="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500">
+                        <p class="text-xs text-gray-400 mt-1">Mặc định 0.50.</p>
+                    </div>
+
+                    <button id="predict-button" onclick="runPrediction()" class="w-full py-3 bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-700 transition duration-150 ease-in-out shadow-md hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-emerald-500/50 relative">
+                        <span id="button-text">Dự báo</span>
+                        <!-- Spinner for Loading State -->
+                        <svg id="loading-spinner" class="animate-spin -ml-1 mr-3 h-5 w-5 text-white absolute right-4 top-1/2 -translate-y-1/2 hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cột 2 & 3: Kết quả Ngày và Thông số chính -->
+            <div class="lg:col-span-2 space-y-8">
+                
+                <!-- Kết Quả Dự Báo Chính (Icon Hóa) -->
+                <div id="result-box" class="p-6 bg-white rounded-xl card border-l-4 border-yellow-500 transition-shadow hover:shadow-xl hidden">
+                    <div class="flex items-center space-x-4">
+                        <div id="rain-icon" class="text-6xl"></div>
+                        <div>
+                            <p class="text-lg font-medium text-gray-500">Kết quả cho <span id="result-date-display"></span> (<span id="result-location"></span>)</p>
+                            <h3 id="rain-status" class="text-3xl font-bold text-gray-800"></h3>
+                            <p id="rain-detail" class="text-sm text-gray-500 mt-1"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bảng Tóm Tắt Thông Số Khí tượng Đầu vào -->
+                <div id="summary-params" class="p-6 bg-white rounded-xl card transition-shadow hover:shadow-xl hidden">
+                    <h3 class="text-xl font-bold text-gray-700 mb-4">Tóm tắt Thông số Khí tượng Đầu vào</h3>
+                    <p class="text-sm text-gray-500 mb-4 italic">Các thông số này được mô phỏng theo dữ liệu khí hậu tháng.</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 text-center">
+                        <div class="p-3 bg-blue-50 rounded-lg">
+                            <span class="text-2xl block mb-1">🌡️</span>
+                            <p class="text-sm font-semibold text-gray-700">Nhiệt độ TB (T2M)</p>
+                            <p id="param-T2M" class="text-base text-blue-600 font-bold"></p>
+                        </div>
+                        <div class="p-3 bg-blue-50 rounded-lg">
+                            <span class="text-2xl block mb-1">💧</span>
+                            <p class="text-sm font-semibold text-gray-700">Độ ẩm TB (RH2M)</p>
+                            <p id="param-RH2M" class="text-base text-blue-600 font-bold"></p>
+                        </div>
+                        <div class="p-3 bg-blue-50 rounded-lg">
+                            <span class="text-2xl block mb-1">🌬️</span>
+                            <p class="text-sm font-semibold text-gray-700">Sức gió TB (WS2M)</p>
+                            <p id="param-WS2M" class="text-base text-blue-600 font-bold"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- KHU VỰC MỚI: DỰ BÁO NGẮN HẠN (4 GIỜ TỚI) -->
+        <section id="hourly-forecast-section" class="mb-8 hidden">
+            <div class="p-6 bg-white rounded-xl card hover:shadow-xl">
+                <h2 class="text-2xl font-bold text-gray-700 mb-4 border-b pb-2">Dự báo 4 Giờ tiếp theo (Bắt đầu từ <span id="current-hour"></span>)</h2>
+                
+                <div id="hourly-cards-container" class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <!-- Thẻ dự báo 4 giờ sẽ được tạo bằng JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- KHU VỰC MỚI: ĐỀ XUẤT CÂY TRỒNG TỐI ƯU -->
+        <section id="recommendation-section" class="mb-8 hidden">
+            <div class="p-6 bg-emerald-50 rounded-xl card border-l-4 border-emerald-600 hover:shadow-xl">
+                <h2 class="text-2xl font-bold text-emerald-800 mb-4 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-6 h-6 mr-2"><path d="M7 10v12"/><path d="M15 4c-2.7 0-5 2.2-5 5v13h10V9c0-2.8-2.3-5-5-5z"/><path d="M12 2v2"/><path d="M9 13v9"/><path d="M15 13v9"/></svg>
+                    Đề xuất Cây trồng Tối ưu
+                </h2>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                    <!-- Cây trồng được đề xuất -->
+                    <div class="sm:col-span-1 bg-white p-4 rounded-lg border border-emerald-300 text-center">
+                        <p id="recommend-icon" class="text-5xl mb-2">🌽</p>
+                        <h4 id="recommend-crop" class="text-lg font-extrabold text-emerald-700"></h4>
+                        <p class="text-sm text-gray-500 mt-1">Ưu tiên hàng đầu</p>
+                    </div>
+                    
+                    <!-- Lý do và Khuyến nghị -->
+                    <div class="sm:col-span-2 space-y-3">
+                        <div>
+                            <p class="font-semibold text-gray-700 flex items-center">
+                                <span class="text-emerald-500 mr-2">•</span> Lý do Đề xuất:
+                            </p>
+                            <p id="recommend-reason" class="text-gray-600 italic pl-4 text-sm"></p>
+                        </div>
+                        <div>
+                            <p class="font-semibold text-gray-700 flex items-center">
+                                <span class="text-emerald-500 mr-2">•</span> Khung thời gian Khuyến nghị:
+                            </p>
+                            <p id="recommend-time" class="text-gray-600 pl-4 text-sm font-medium"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tùy chọn Loại Cây trồng đã được ẩn -->
+                <div class="mt-6 pt-4 border-t border-emerald-300 hidden">
+                    <label for="crop-type" class="block text-sm font-medium text-gray-600 mb-1">Giới hạn loại cây trồng quan tâm:</label>
+                    <select id="crop-type" class="w-full sm:w-1/2 p-2.5 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500">
+                        <option>Tất cả</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- DỰ BÁO 3 NGÀY TỚI (CÓ BIỂU ĐỒ TRỰC QUAN) -->
+        <section id="three-day-forecast-section" class="mb-8 hidden">
+            <div class="p-6 bg-white rounded-xl card hover:shadow-xl">
+                <h2 class="text-2xl font-bold text-gray-700 mb-4 border-b pb-2">Dự báo 3 Ngày tiếp theo</h2>
+                
+                <!-- Biểu đồ Xác suất Mưa -->
+                <div class="bar-container border-b border-gray-200 mb-2">
+                    <!-- Các cột biểu đồ sẽ được thêm bằng JS -->
+                </div>
+                <p class="text-center text-sm text-gray-500 mb-4">Xác suất Mưa (%)</p>
+
+                <!-- Bảng chi tiết -->
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Ngày</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Rain (1=yes)</th>
+                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Ghi chú (Độ ẩm RH2M)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="three-day-table-body" class="bg-white divide-y divide-gray-200">
+                            <!-- Dữ liệu 3 ngày sẽ được thêm bằng JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <p class="text-sm text-gray-500 italic mt-4">Ghi chú: Các thông số thời tiết bạn nhập được giữ nguyên trong 3 ngày tới.</p>
+            </div>
+        </section>
+
+        <!-- KHU VỰC MỚI: DỰ BÁO DÀI HẠN (1 THÁNG & 3 THÁNG) -->
+        <section id="long-term-forecast-section" class="mb-8 hidden">
+            <div class="p-6 bg-white rounded-xl card hover:shadow-xl border-l-4 border-sky-500">
+                <h2 class="text-2xl font-bold text-gray-700 mb-4 border-b pb-2">Dự báo Dài hạn (Tổng quan Khí hậu)</h2>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <!-- Dự báo 1 Tháng -->
+                    <div class="p-4 bg-sky-50 rounded-lg">
+                        <h4 class="text-lg font-semibold text-sky-700 mb-2 flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd"/></svg>
+                            1 Tháng tới
+                        </h4>
+                        <p class="text-sm text-gray-600"><span class="font-bold text-gray-800">Lượng mưa TB:</span> <span id="long-term-rain-1m">150-200 mm</span></p>
+                        <p class="text-sm text-gray-600"><span class="font-bold text-gray-800">Nhiệt độ TB:</span> <span id="long-term-temp-1m">26.5 °C</span></p>
+                        <p class="text-sm text-gray-600 mt-2 italic">Khuyến nghị: <span id="long-term-advice-1m">Đảm bảo nguồn nước cho cây vụ Xuân Hè.</span></p>
+                    </div>
+
+                    <!-- Dự báo 3 Tháng -->
+                    <div class="p-4 bg-sky-50 rounded-lg">
+                        <h4 class="text-lg font-semibold text-sky-700 mb-2 flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd"/></svg>
+                            3 Tháng tới
+                        </h4>
+                        <p class="text-sm text-gray-600"><span class="font-bold text-gray-800">Lượng mưa Tích lũy:</span> <span id="long-term-rain-3m">450-600 mm</span></p>
+                        <p class="text-sm text-gray-600"><span class="font-bold text-gray-800">Xu hướng:</span> <span id="long-term-trend-3m">Mùa mưa đến sớm/muộn</span></p>
+                        <p class="text-sm text-gray-600 mt-2 italic">Khuyến nghị: <span id="long-term-advice-3m">Lên kế hoạch vụ Mùa, xem xét giống chịu úng/chịu hạn.</span></p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CHI TIẾT KỸ THUẬT (Mục ẩn, ít ưu tiên) -->
+        <section class="mb-8">
+            <button id="toggle-tech-details" class="text-sm text-gray-600 hover:text-gray-900 focus:outline-none flex items-center">
+                Xem chi tiết kỹ thuật
+                <svg id="tech-icon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 ml-1 transform transition-transform duration-300"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div id="tech-details-section" class="p-6 mt-4 bg-white rounded-xl card transition-all duration-500 overflow-hidden" style="max-height: 0; padding-top: 0; padding-bottom: 0;">
+                <h3 class="text-xl font-bold text-gray-700 mb-4 pt-4 border-t">Thông số Chi tiết Kỹ thuật</h3>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
+                    <!-- Các thông số chuyên môn khác -->
+                    <div><p class="font-medium text-gray-600">T2M_MAX</p><p id="param-T2M_MAX">28.950 {yesterday}</p></div>
+                    <div><p class="font-medium text-gray-600">T2M_MIN</p><p id="param-T2M_MIN">21.670 {yesterday}</p></div>
+                    <div><p class="font-medium text-gray-600">T2MDEW</p><p id="param-T2MDEW">22.590 {yesterday}</p></div>
+                    <div><p class="font-medium text-gray-600">GWETTOP</p><p id="param-GWETTOP">0.800 {yesterday}</p></div>
+                    <div><p class="font-medium text-gray-600">GWETROOT</p><p id="param-GWETROOT">0.810 {yesterday}</p></div>
+                    <div><p class="font-medium text-gray-600">TS</p><p id="param-TS">25.460 {yesterday}</p></div>
+                    <div><p class="font-medium text-gray-600">ALLSKY_SFC_SW_DWN</p><p id="param-ALLSKY_SFC_SW_DWN">18.060 {yesterday}</p></div>
+                    <div><p class="font-medium text-gray-600">EVPTRNS</p><p id="param-EVPTRNS">4.450 {yesterday}</p></div>
+                    <div><p class="font-medium text-gray-600">WD2M</p><p id="param-WD2M">16.500 {yesterday}</p></div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        /**
+         * Hàm lấy ngày hiện tại và định dạng YYYY-MM-DD
+         * @returns {string} Ngày hiện tại
+         */
+        function getCurrentDate() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0'); // Tháng bắt đầu từ 0
+            const dd = String(today.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        /**
+         * Lấy ngày/giờ offset từ ngày gốc
+         */
+        function getDateOffset(dateString, offset, type = 'day') {
+            const date = new Date(dateString);
+            if (type === 'day') {
+                date.setDate(date.getDate() + offset);
+            } else if (type === 'hour') {
+                date.setHours(date.getHours() + offset);
+                return `${String(date.getHours()).padStart(2, '0')}:00`;
+            } else if (type === 'month') {
+                date.setMonth(date.getMonth() + offset);
+            }
+            const yyyy = date.getFullYear();
+            const mm = String(date.getMonth() + 1).padStart(2, '0');
+            const dd = String(date.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+        
+        // BẢN ĐỒ DỮ LIỆU KHÍ HẬU VÀ CÂY TRỒNG MOCK theo tháng và theo vùng (ĐBSCL)
+        const climateDataMap = {
+            'Can Tho': {
+                // Mùa Khô (Tháng 1-3)
+                1: { T2M: 25.5, RH2M: 78.0, baseProb: 0.10, crop: "Dưa hấu/Rau màu ngắn ngày", icon: "🍉", timeOffset: 10, reason: "Khí hậu khô ráo, thích hợp cho các loại cây màu ngắn ngày có giá trị kinh tế cao, cần tưới tiêu đầy đủ." },
+                2: { T2M: 26.0, RH2M: 77.0, baseProb: 0.15, crop: "Bắp (Ngô) vụ Đông Xuân", icon: "🌽", timeOffset: 15, reason: "Nhiệt độ tăng dần, thích hợp cho Bắp/Ngô, cần kiểm soát sâu bệnh và đảm bảo độ ẩm đất." },
+                3: { T2M: 27.5, RH2M: 80.0, baseProb: 0.25, crop: "Đậu tương/Đậu xanh", icon: "🌱", timeOffset: 5, reason: "Nắng nhiều, thích hợp cho cây họ đậu, giúp cải tạo đất sau vụ lúa Đông Xuân." },
+                // Chuyển mùa & Mùa Mưa (Tháng 4-10)
+                4: { T2M: 28.5, RH2M: 82.0, baseProb: 0.45, crop: "Lúa Hè Thu", icon: "🌾", timeOffset: 7, reason: "Bắt đầu có mưa, nhiệt độ cao, là thời điểm lý tưởng để xuống giống lúa Hè Thu. Cần theo dõi sâu rầy." },
+                5: { T2M: 28.0, RH2M: 85.0, baseProb: 0.60, crop: "Cây ăn trái (Sầu riêng/Mít)", icon: "🥭", timeOffset: 3, reason: "Độ ẩm cao, cây ăn trái phát triển mạnh. Cần quản lý nước và phòng trừ nấm bệnh do ẩm độ cao." },
+                6: { T2M: 27.5, RH2M: 88.0, baseProb: 0.70, crop: "Lúa Hè Thu muộn/Thủy sản", icon: "🌾", timeOffset: 1, reason: "Mùa mưa lớn, thích hợp cho lúa và nuôi trồng thủy sản. Chú ý thoát nước cho vùng trũng." },
+                7: { T2M: 27.0, RH2M: 89.0, baseProb: 0.75, crop: "Rau màu vụ mưa (Rau muống, Cải)", icon: "🥬", timeOffset: 0, reason: "Mưa lớn kéo dài, ưu tiên rau màu ngắn ngày chịu nước tốt và các loại cây lấy củ." },
+                8: { T2M: 27.0, RH2M: 89.0, baseProb: 0.70, crop: "Cây công nghiệp ngắn ngày (Mè, Vừng)", icon: "🌿", timeOffset: 0, reason: "Khí hậu ổn định trong mùa mưa, thích hợp cho các cây công nghiệp có chu kỳ ngắn, cần tránh ngập úng." },
+                9: { T2M: 26.5, RH2M: 88.0, baseProb: 0.65, crop: "Khoai Lang/Bí đao", icon: "🍠", timeOffset: 5, reason: "Lượng mưa giảm dần, thích hợp cho cây lấy củ. Cần chuẩn bị đất cho vụ Đông Xuân sắp tới." },
+                10: { T2M: 26.0, RH2M: 86.0, baseProb: 0.50, crop: "Lúa Đông Xuân sớm", icon: "🌾", timeOffset: 10, reason: "Nước rút, thời điểm vàng để gieo sạ Lúa Đông Xuân, cần theo dõi độ mặn và điều tiết nước." },
+                // Mùa Chuyển (Tháng 11-12)
+                11: { T2M: 25.5, RH2M: 84.0, baseProb: 0.30, crop: "Mía/Sắn (Khoai mì)", icon: "🎋", timeOffset: 15, reason: "Kết thúc mùa mưa, nhiệt độ mát mẻ, phù hợp cho cây công nghiệp lâu năm và cây lấy củ." },
+                12: { T2M: 25.0, RH2M: 82.0, baseProb: 0.20, crop: "Hành/Tỏi/Ớt", icon: "🧅", timeOffset: 20, reason: "Khí hậu mát mẻ, khô ráo, rất thích hợp cho rau gia vị và các loại cây cần điều kiện khô." },
+            },
+            'Ca Mau': {
+                // Mùa Khô & Mặn (Tháng 1-3)
+                1: { T2M: 25.0, RH2M: 80.0, baseProb: 0.15, crop: "Dừa nước / Dừa", icon: "🌴", timeOffset: 5, reason: "Mùa khô độ mặn cao, thích hợp trồng các loại cây chịu mặn như dừa nước, dừa." },
+                2: { T2M: 25.5, RH2M: 79.0, baseProb: 0.20, crop: "Cói / Đước / Mắm", icon: "🌿", timeOffset: 7, reason: "Độ mặn ổn định, phù hợp trồng cói và các cây rừng ngập mặn như đước, mắm." },
+                3: { T2M: 26.5, RH2M: 82.0, baseProb: 0.30, crop: "Lúa chịu mặn (nếu có nước ngọt)", icon: "🌾", timeOffset: 10, reason: "Nếu có trữ nước ngọt có thể gieo giống lúa chịu mặn." },
+
+                // Chuyển mùa & Mùa Mưa (Tháng 4-10)
+                4: { T2M: 27.0, RH2M: 85.0, baseProb: 0.50, crop: "Chuẩn bị vụ Lúa trên đất mặn", icon: "🌾", timeOffset: 3, reason: "Mưa bắt đầu, độ mặn giảm, thích hợp chuẩn bị đất và cải tạo ruộng." },
+                5: { T2M: 27.5, RH2M: 88.0, baseProb: 0.70, crop: "Lúa ngắn ngày", icon: "🌾", timeOffset: 1, reason: "Độ ẩm cao thuận lợi gieo lúa ngắn ngày trên vùng đã ngọt hóa." },
+                6: { T2M: 27.0, RH2M: 90.0, baseProb: 0.80, crop: "Lúa & Cây Tràm", icon: "🌾🌳", timeOffset: 0, reason: "Mưa lớn, độ mặn thấp, có thể mở rộng diện tích lúa và trồng tràm ở vùng thấp trũng." },
+                7: { T2M: 27.0, RH2M: 91.0, baseProb: 0.78, crop: "Chuối / Mía / Rau màu", icon: "🍌", timeOffset: 0, reason: "Nguồn nước dồi dào, thích hợp trồng cây ăn trái chịu ẩm và rau màu." },
+                8: { T2M: 27.0, RH2M: 90.0, baseProb: 0.75, crop: "Lúa vụ mùa (vùng ngọt hóa)", icon: "🌾", timeOffset: 0, reason: "Có thể duy trì vụ lúa ở khu vực nước ngọt, chú ý thoát nước chống ngập." },
+                9: { T2M: 26.5, RH2M: 88.0, baseProb: 0.65, crop: "Rau màu chịu mặn (Cà chua, Dưa leo)", icon: "🥬", timeOffset: 5, reason: "Mưa giảm, thuận lợi trồng xen canh rau màu ngắn ngày chịu mặn." },
+                10: { T2M: 26.0, RH2M: 86.0, baseProb: 0.55, crop: "Chuẩn bị vụ Lúa/Ngô mới", icon: "🌽", timeOffset: 10, reason: "Mùa mưa kết thúc, bắt đầu cải tạo đất chuẩn bị cho vụ mới." },
+
+                // Mùa Chuyển & Mặn (Tháng 11-12)
+                11: { T2M: 25.0, RH2M: 86.0, baseProb: 0.40, crop: "Cói / Đước / Mắm", icon: "🌿", timeOffset: 10, reason: "Độ mặn tăng dần, phù hợp với cây chịu mặn như cói và cây rừng ngập mặn." },
+                12: { T2M: 24.5, RH2M: 84.0, baseProb: 0.25, crop: "Dừa / Dừa nước", icon: "🌴", timeOffset: 15, reason: "Khí hậu mát, mặn cao, phù hợp phát triển cây dừa và dừa nước." },
+
+            }
+        };
+
+        /**
+         * Lấy dữ liệu mock (thời tiết và cây trồng) dựa trên Vị trí và Tháng.
+         */
+        function getMockResult(predictDate, threshold, location) {
+            
+            const date = new Date(predictDate);
+            const month = date.getMonth() + 1;
+            const year = date.getFullYear();
+
+            const locationData = climateDataMap[location];
+            
+            // Tìm dữ liệu gần nhất cho tháng đó
+            let monthlyData = locationData[month];
+            if (!monthlyData) {
+                // Nếu tháng không có dữ liệu cụ thể, tìm tháng gần nhất trong map
+                const availableMonths = Object.keys(locationData).map(Number).sort((a, b) => a - b);
+                let closestMonth = availableMonths.reduce((prev, curr) => 
+                    (Math.abs(curr - month) < Math.abs(prev - month) ? curr : prev), availableMonths[0]);
+                monthlyData = locationData[closestMonth];
+            }
+            
+            // Lấy các giá trị mock với nhiễu nhẹ
+            const mockT2M = monthlyData.T2M + (Math.random() * 0.5 - 0.25);
+            const mockRH2M = monthlyData.RH2M + (Math.random() * 2 - 1);
+            const mockWS2M = 1.5 + (Math.random() * 0.2 - 0.1);
+
+            let rainProb = monthlyData.baseProb;
+            rainProb = Math.max(0, Math.min(1, rainProb));
+
+            const isRain = rainProb >= threshold;
+
+            // Logic đề xuất cây trồng
+            const cropRecommend = {
+                crop: monthlyData.crop,
+                reason: monthlyData.reason + (isRain ? " (Dự báo có mưa, chú ý thoát nước!)" : " (Dự báo khô ráo, chú ý tưới tiêu!)"),
+                time: `Khuyến nghị gieo trồng/nuôi từ ${getDateOffset(predictDate, -monthlyData.timeOffset)} đến ${getDateOffset(predictDate, 15 - monthlyData.timeOffset)}.`,
+                icon: monthlyData.icon
+            };
+            
+            // Dự báo 4 giờ tiếp theo
+            const currentHour = new Date().getHours();
+            const hourlyForecast = [];
+            for (let i = 0; i < 4; i++) {
+                const hour = getDateOffset(new Date(), i, 'hour');
+                let hourProb = rainProb * (1 + (i * 0.1)); // Giả lập xác suất tăng nhẹ
+                hourProb = Math.min(0.95, hourProb);
+                hourlyForecast.push({
+                    hour: hour,
+                    temp: (mockT2M + (i * 0.5)).toFixed(1),
+                    rain_prob: hourProb.toFixed(2),
+                    is_rain: hourProb >= 0.5
+                });
+            }
+
+            // Dự báo dài hạn
+            const longTerm = getLongTermForecast(location, month, year);
+
+            return {
+                location: document.getElementById('location').options[document.getElementById('location').selectedIndex].text,
+                date: predictDate,
+                rain_prob: rainProb,
+                threshold: threshold,
+                is_rain: isRain,
+                hourlyForecast: hourlyForecast,
+                longTerm: longTerm,
+
+                params: {
+                    T2M: `${mockT2M.toFixed(3)} °C`, 
+                    RH2M: `${mockRH2M.toFixed(3)} %`, 
+                    WS2M: `${mockWS2M.toFixed(3)} m/s`,
+                    T2M_MAX: (mockT2M + 3).toFixed(3), T2M_MIN: (mockT2M - 3).toFixed(3), T2MDEW: (mockT2M - 4).toFixed(3),
+                    GWETTOP: "0.800", GWETROOT: "0.810", TS: "25.460",
+                    ALLSKY_SFC_SW_DWN: "18.060", EVPTRNS: "4.450", WD2M: "16.500",
+                },
+
+                three_day_forecast: [
+                    { date: getDateOffset(predictDate, 1), rain_prob: Math.max(0, rainProb - 0.05), note: "Xu hướng ổn định" },
+                    { date: getDateOffset(predictDate, 2), rain_prob: rainProb, note: "Ổn định" },
+                    { date: getDateOffset(predictDate, 3), rain_prob: Math.min(1, rainProb + 0.1), note: "Xu hướng ẩm hơn" },
+                ],
+                recommendation: cropRecommend,
+            };
+        }
+
+        /**
+         * Hàm mock dữ liệu dự báo dài hạn (1 tháng, 3 tháng)
+         */
+        function getLongTermForecast(location, currentMonth, currentYear) {
+            const isCanTho = location === 'Can Tho';
+            const advice = isCanTho ? "Lúa/Rau màu" : "Thủy sản/Lúa Tôm";
+
+            const nextMonth = (currentMonth % 12) + 1;
+            const thirdMonth = (currentMonth + 2) % 12 + 1;
+
+            let rain1M = isCanTho ? "150-200 mm" : "200-250 mm";
+            let rain3M = isCanTho ? "450-600 mm" : "600-750 mm";
+            let temp1M = isCanTho ? "26.5 °C" : "27.0 °C";
+            let trend3M = (currentMonth >= 4 && currentMonth <= 10) ? "Đang đỉnh điểm mùa mưa, lũ tiểu mãn." : "Mùa khô/Ít mưa, chú ý xâm nhập mặn.";
+
+            return {
+                oneMonth: {
+                    rain: rain1M,
+                    temp: temp1M,
+                    advice: `Ưu tiên ${advice} tháng ${nextMonth}.`,
+                },
+                threeMonths: {
+                    rain: rain3M,
+                    trend: trend3M,
+                    advice: `Lên kế hoạch chính vụ ${advice} cho 3 tháng tới.`,
+                }
+            };
+        }
+
+        /**
+         * Hàm chạy dự đoán và cập nhật giao diện
+         */
+        async function runPrediction() {
+            const predictButton = document.getElementById('predict-button');
+            const buttonText = document.getElementById('button-text');
+            const spinner = document.getElementById('loading-spinner');
+            
+            const predictDateInput = document.getElementById('predict-date');
+            const predictDate = predictDateInput.value;
+            const location = document.getElementById('location').value;
+
+            if (!predictDate) {
+                alert('Vui lòng chọn một ngày để dự báo.');
+                return;
+            }
+
+            const threshold = parseFloat(document.getElementById('threshold').value);
+
+            // BẬT trạng thái loading
+            predictButton.disabled = true;
+            buttonText.textContent = 'Đang Dự báo...';
+            spinner.classList.remove('hidden');
+
+            await new Promise(resolve => setTimeout(resolve, 1500)); 
+            
+            const result = getMockResult(predictDate, threshold, location);
+            
+            // 1. Cập nhật KẾT QUẢ DỰ BÁO CHÍNH
+            document.getElementById('result-box').classList.remove('hidden');
+            document.getElementById('result-location').textContent = result.location;
+            document.getElementById('result-date-display').textContent = result.date; 
+            document.getElementById('rain-detail').textContent = `Xác suất mưa = ${ (result.rain_prob * 100).toFixed(1) }% (ngưỡng ${result.threshold*100}%)`;
+
+            const rainIcon = document.getElementById('rain-icon');
+            const rainStatus = document.getElementById('rain-status');
+            const resultBox = document.getElementById('result-box');
+
+            if (result.is_rain) {
+                rainIcon.innerHTML = '🌧️';
+                rainStatus.textContent = 'CÓ MƯA';
+                resultBox.classList.remove('border-yellow-500');
+                resultBox.classList.add('border-blue-500');
+            } else {
+                rainIcon.innerHTML = '☀️';
+                rainStatus.textContent = 'KHÔNG MƯA';
+                resultBox.classList.remove('border-blue-500');
+                resultBox.classList.add('border-yellow-500');
+            }
+
+            // 2. Cập nhật BẢNG TÓM TẮT THÔNG SỐ QUAN TRỌNG
+            document.getElementById('summary-params').classList.remove('hidden');
+            document.getElementById('param-T2M').textContent = result.params.T2M;
+            document.getElementById('param-RH2M').textContent = result.params.RH2M;
+            document.getElementById('param-WS2M').textContent = result.params.WS2M;
+
+            // 3. Cập nhật KHU VỰC ĐỀ XUẤT CÂY TRỒNG
+            document.getElementById('recommendation-section').classList.remove('hidden');
+            document.getElementById('recommend-icon').textContent = result.recommendation.icon;
+            document.getElementById('recommend-crop').textContent = result.recommendation.crop;
+            document.getElementById('recommend-reason').textContent = result.recommendation.reason;
+            document.getElementById('recommend-time').textContent = result.recommendation.time;
+
+            // 4. Cập nhật DỰ BÁO 4 GIỜ TIẾP THEO (MỚI)
+            document.getElementById('hourly-forecast-section').classList.remove('hidden');
+            updateHourlyForecast(result.hourlyForecast);
+
+            // 5. Cập nhật DỰ BÁO 3 NGÀY TỚI
+            document.getElementById('three-day-forecast-section').classList.remove('hidden');
+            updateThreeDayForecast(result.three_day_forecast);
+
+            // 6. Cập nhật DỰ BÁO DÀI HẠN (MỚI)
+            document.getElementById('long-term-forecast-section').classList.remove('hidden');
+            document.getElementById('long-term-rain-1m').textContent = result.longTerm.oneMonth.rain;
+            document.getElementById('long-term-temp-1m').textContent = result.longTerm.oneMonth.temp;
+            document.getElementById('long-term-advice-1m').textContent = result.longTerm.oneMonth.advice;
+            document.getElementById('long-term-rain-3m').textContent = result.longTerm.threeMonths.rain;
+            document.getElementById('long-term-trend-3m').textContent = result.longTerm.threeMonths.trend;
+            document.getElementById('long-term-advice-3m').textContent = result.longTerm.threeMonths.advice;
+
+            // 7. Cập nhật CHI TIẾT KỸ THUẬT (dữ liệu thô)
+            const placeholders = ['T2M_MAX', 'T2M_MIN', 'T2MDEW', 'GWETTOP', 'GWETROOT', 'TS', 'ALLSKY_SFC_SW_DWN', 'EVPTRNS', 'WD2M'];
+            placeholders.forEach(id => {
+                document.getElementById(`param-${id}`).textContent = `${result.params[id.replace('param-', '')] || 'N/A'} {yesterday}`;
+            });
+
+            // TẮT trạng thái loading
+            predictButton.disabled = false;
+            buttonText.textContent = 'Dự báo';
+            spinner.classList.add('hidden');
+        }
+
+        /**
+         * Hàm cập nhật dự báo 4 giờ tiếp theo
+         */
+        function updateHourlyForecast(data) {
+            const container = document.getElementById('hourly-cards-container');
+            const currentHour = new Date().getHours();
+            document.getElementById('current-hour').textContent = `${String(currentHour).padStart(2, '0')}:00`;
+            container.innerHTML = '';
+
+            data.forEach(item => {
+                const isRain = item.is_rain;
+                const icon = isRain ? '🌧️' : '🌤️';
+                const rainClass = isRain ? 'bg-blue-100 border-blue-400' : 'bg-yellow-50 border-yellow-400';
+                const status = isRain ? 'Mưa Nhẹ' : 'Ít Mây';
+
+                const card = document.createElement('div');
+                card.className = `hour-card p-3 rounded-xl border-b-4 ${rainClass} text-center shadow-sm`;
+                card.innerHTML = `
+                    <p class="font-bold text-lg text-gray-800">${item.hour}</p>
+                    <p class="text-3xl mt-1 mb-1">${icon}</p>
+                    <p class="text-sm font-medium text-gray-700">${item.temp}°C</p>
+                    <p class="text-xs text-gray-500">${status} (${(item.rain_prob * 100).toFixed(0)}%)</p>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        /**
+         * Hàm cập nhật biểu đồ và bảng dự báo 3 ngày
+         */
+        function updateThreeDayForecast(data) {
+            const tableBody = document.getElementById('three-day-table-body');
+            const barContainer = document.querySelector('.bar-container');
+            
+            tableBody.innerHTML = '';
+            barContainer.innerHTML = '';
+
+            data.forEach(item => {
+                // Thêm vào bảng chi tiết
+                const row = tableBody.insertRow();
+                row.className = 'hover:bg-gray-50';
+                row.innerHTML = `
+                    <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">${item.date}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">${item.rain_prob > 0.5 ? '1 (Có)' : '0 (Không)'}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">${item.note}</td>
+                `;
+
+                // Thêm vào biểu đồ cột
+                const barHeight = item.rain_prob * 100; // Chiều cao tính theo %
+                const barElement = document.createElement('div');
+                barElement.className = 'bar';
+                barElement.style.height = `${barHeight}px`;
+                barElement.style.backgroundColor = barHeight > 60 ? '#ef4444' : (barHeight > 30 ? '#fbbf24' : '#34d399'); // Red if high prob
+                barElement.title = `${item.date}: ${barHeight.toFixed(1)}%`;
+                
+                const label = document.createElement('span');
+                label.className = 'bar-label';
+                label.textContent = `${barHeight.toFixed(0)}%`;
+                
+                barElement.appendChild(label);
+                barContainer.appendChild(barElement);
+            });
+        }
+
+        /**
+         * Chức năng chuyển đổi (toggle) chi tiết kỹ thuật
+         */
+        document.getElementById('toggle-tech-details').addEventListener('click', function() {
+            const details = document.getElementById('tech-details-section');
+            const icon = document.getElementById('tech-icon');
+            
+            // Xử lý max-height cho chuyển đổi mượt mà
+            if (details.style.maxHeight === '0px' || details.style.maxHeight === '') {
+                details.style.maxHeight = details.scrollHeight + 'px';
+                details.style.paddingTop = '1rem';
+                details.style.paddingBottom = '1rem';
+                icon.style.transform = 'rotate(180deg)';
+            } else {
+                details.style.maxHeight = '0px';
+                details.style.paddingTop = '0';
+                icon.style.transform = 'rotate(0deg)';
+            }
+        });
+
+        // Hàm khởi tạo: Đặt ngày mặc định là ngày hiện tại và chạy dự đoán lần đầu
+        document.addEventListener('DOMContentLoaded', () => {
+            const currentDate = getCurrentDate();
+            document.getElementById('predict-date').value = currentDate; // Đặt ngày mặc định
+            runPrediction();
+        });
+    </script>
+</body>
+</html>
